@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
   echo "Usage: $0 <inventory.yml|inventory.ini>" >&2

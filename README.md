@@ -37,6 +37,23 @@ This repository contains an Ansible role and playbook to perform a **single-step
 ansible-playbook playbooks/debian_upgrade.yml
 ```
 
+## Planning Utility: Inventory OS Table
+
+Use this utility to quickly list all hosts and detected OS release details from an inventory file:
+
+```bash
+./scripts/inventory_os_table.sh inventory/hosts
+```
+
+It uses `ansible` facts plus `jq` and prints a table with:
+- host
+- distro
+- version
+- major version
+- codename
+
+This is useful as a pre-upgrade planning and post-upgrade verification snapshot.
+
 ## Key Variables
 
 - `debian_upgrade_max_version` (default: `13`)

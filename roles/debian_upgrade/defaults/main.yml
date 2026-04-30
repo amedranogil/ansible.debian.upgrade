@@ -1,0 +1,38 @@
+---
+# Upgrade guards
+debian_upgrade_max_version: 13
+debian_upgrade_min_supported_version: 10
+
+# Behavior toggles
+debian_upgrade_always_reboot: true
+debian_upgrade_disable_third_party_repos: true
+debian_upgrade_backup_sources: true
+
+# Non-interactive apt/dpkg settings for unattended runs
+debian_upgrade_env:
+  DEBIAN_FRONTEND: noninteractive
+debian_upgrade_dpkg_options: "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+
+# Debian release metadata (update this map as new stable versions are released)
+debian_upgrade_version_to_codename:
+  10: buster
+  11: bullseye
+  12: bookworm
+  13: trixie
+  14: forky
+  15: duke
+
+# Enforce single-step upgrades only (N -> N+1)
+debian_upgrade_next_version:
+  10: 11
+  11: 12
+  12: 13
+  13: 14
+  14: 15
+
+# Hosts in apt sources matching these regexes are treated as Debian-owned repos
+debian_upgrade_debian_repo_regexes:
+  - "debian\\.org"
+  - "security\\.debian\\.org"
+  - "deb\\.debian\\.org"
+  - "snapshot\\.debian\\.org"

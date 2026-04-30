@@ -1,0 +1,71 @@
+---
+- name: Create backup directory for apt source files
+  ansible.builtin.file:
+    path: "/var/backups/debian-upgrade-{{ ansible_date_time.iso8601_basic_short }}"
+    state: directory
+    mode: "0750"
+  register: debian_upgrade_backup_dir
+  when: debian_upgrade_backup_sources | bool
+
+- name: Discover apt source files
+  ansible.builtin.find:
+    paths: /etc/apt
+    patterns:
+      - "sources.list"
+      - "*.list"
+      - "*.sources"
+    recurse: true
+    file_type: file
+  register: debian_upgrade_all_source_files
+
+- name: Backup apt source files
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ debian_upgrade_backup_dir.path }}/{{ item.path | basename }}"
+    remote_src: true
+    mode: preserve
+  loop: "{{ debian_upgrade_all_source_files.files }}"
+  when: debian_upgrade_backup_sources | bool
+
+- name: Build Debian repository host regex expression
+  ansible.builtin.set_fact:
+    debian_upgrade_debian_repo_host_pattern: >-
+      {{ debian_upgrade_debian_repo_regexes | join('|') }}
+
+- name: Detect third-party source files under sources.list.d
+  ansible.builtin.shell: |
+    set -euo pipefail
+    shopt -s nullglob
+    for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+      if grep -Eq '^[[:space:]]*(deb|URIs:)' "$f"; then
+        if ! grep -Eiq '{{ debian_upgrade_debian_repo_host_pattern }}' "$f"; then
+          echo "$f"
+        fi
+      fi
+    done
+  args:
+    executable: /bin/bash
+  register: debian_upgrade_third_party_detect
+  changed_when: false
+  when: debian_upgrade_disable_third_party_repos | bool
+
+- name: Save third-party source file list
+  ansible.builtin.set_fact:
+    debian_upgrade_third_party_files: >-
+      {{ debian_upgrade_third_party_detect.stdout_lines | default([]) }}
+  when: debian_upgrade_disable_third_party_repos | bool
+
+- name: Temporarily disable third-party source files
+  ansible.builtin.command:
+    cmd: "mv {{ item }} {{ item }}.ansible-disabled"
+  loop: "{{ debian_upgrade_third_party_files | default([]) }}"
+  when:
+    - debian_upgrade_disable_third_party_repos | bool
+    - (debian_upgrade_third_party_files | default([]) | length) > 0
+
+- name: Report disabled third-party source files
+  ansible.builtin.debug:
+    msg: "Temporarily disabled third-party apt sources: {{ debian_upgrade_third_party_files | join(', ') }}"
+  when:
+    - debian_upgrade_disable_third_party_repos | bool
+    - (debian_upgrade_third_party_files | default([]) | length) > 0

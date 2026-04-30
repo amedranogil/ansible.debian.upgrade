@@ -1,0 +1,7 @@
+---
+- name: Remove obsolete packages
+  ansible.builtin.command:
+    cmd: "apt-get -y autoremove"
+  environment: "{{ debian_upgrade_env }}"
+  register: debian_upgrade_autoremove_cmd
+  changed_when: true

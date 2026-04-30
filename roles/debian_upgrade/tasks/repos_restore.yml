@@ -1,0 +1,15 @@
+---
+- name: Restore temporarily disabled third-party source files
+  ansible.builtin.command:
+    cmd: "mv {{ item }}.ansible-disabled {{ item }}"
+  loop: "{{ debian_upgrade_third_party_files | default([]) }}"
+  when:
+    - debian_upgrade_disable_third_party_repos | bool
+    - (debian_upgrade_third_party_files | default([]) | length) > 0
+
+- name: Report restored third-party source files
+  ansible.builtin.debug:
+    msg: "Restored third-party apt sources: {{ debian_upgrade_third_party_files | join(', ') }}"
+  when:
+    - debian_upgrade_disable_third_party_repos | bool
+    - (debian_upgrade_third_party_files | default([]) | length) > 0

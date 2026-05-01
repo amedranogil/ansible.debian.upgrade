@@ -1,7 +1,10 @@
 ---
 - name: Perform a single-step Debian major upgrade
-  hosts: "{{ target_group | default('debian_upgrade_targets') }}"
+  hosts: all
   gather_facts: true
   become: true
-  roles:
-    - role: debian_upgrade
+  tasks:
+    - name: Run Debian upgrade role only on Debian hosts
+      ansible.builtin.include_role:
+        name: debian_upgrade
+      when: ansible_facts.distribution | lower == 'debian'

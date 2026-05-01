@@ -17,14 +17,14 @@
 - name: Validate current version is in supported range
   ansible.builtin.assert:
     that:
-      - debian_upgrade_current_version >= debian_upgrade_min_supported_version | int
+      - (debian_upgrade_current_version | int) >= (debian_upgrade_min_supported_version | int)
     fail_msg: >-
       Current Debian version {{ debian_upgrade_current_version }} is below the minimum
       supported value {{ debian_upgrade_min_supported_version }}.
 
 - name: Mark host to skip if already at or above max version
   ansible.builtin.set_fact:
-    debian_upgrade_skip_host: "{{ debian_upgrade_current_version >= (debian_upgrade_max_version | int) }}"
+    debian_upgrade_skip_host: "{{ (debian_upgrade_current_version | int) >= (debian_upgrade_max_version | int) }}"
 
 - name: Explain skip decision
   ansible.builtin.debug:
@@ -36,15 +36,15 @@
 - name: Resolve target major version from single-step map
   ansible.builtin.set_fact:
     debian_upgrade_target_version: >-
-      {{ debian_upgrade_next_version[debian_upgrade_current_version] | int }}
+      {{ debian_upgrade_next_version[(debian_upgrade_current_version | int)] | int }}
   when: not (debian_upgrade_skip_host | bool)
 
 - name: Ensure target version exists in map
   ansible.builtin.assert:
     that:
       - debian_upgrade_target_version is defined
-      - debian_upgrade_target_version == (debian_upgrade_current_version + 1)
-      - debian_upgrade_target_version <= (debian_upgrade_max_version | int)
+      - (debian_upgrade_target_version | int) == ((debian_upgrade_current_version | int) + 1)
+      - (debian_upgrade_target_version | int) <= (debian_upgrade_max_version | int)
     fail_msg: >-
       Cannot compute a valid single-step target for current version
       {{ debian_upgrade_current_version }} with max_version {{ debian_upgrade_max_version }}.
@@ -53,9 +53,9 @@
 - name: Resolve current and target codenames
   ansible.builtin.set_fact:
     debian_upgrade_expected_current_codename: >-
-      {{ debian_upgrade_version_to_codename[debian_upgrade_current_version] }}
+      {{ debian_upgrade_version_to_codename[(debian_upgrade_current_version | int)] }}
     debian_upgrade_target_codename: >-
-      {{ debian_upgrade_version_to_codename[debian_upgrade_target_version] }}
+      {{ debian_upgrade_version_to_codename[(debian_upgrade_target_version | int)] }}
   when: not (debian_upgrade_skip_host | bool)
 
 - name: Validate codename mappings exist

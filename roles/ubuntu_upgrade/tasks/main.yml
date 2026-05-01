@@ -1,0 +1,39 @@
+---
+- name: Run preflight checks and target resolution
+  ansible.builtin.include_tasks: preflight.yml
+
+- name: Skip host when at or above configured max version
+  ansible.builtin.meta: end_host
+  when: ubuntu_upgrade_skip_host | default(false)
+
+- name: Prepare repositories and source backups
+  ansible.builtin.include_tasks: repos_prepare.yml
+
+- name: Execute Ubuntu release upgrade workflow
+  block:
+    - name: Stabilize current release packages
+      ansible.builtin.include_tasks: pre_upgrade.yml
+
+    - name: Switch Ubuntu apt sources to next codename
+      ansible.builtin.include_tasks: switch_sources.yml
+
+    - name: Perform release upgrade steps
+      ansible.builtin.include_tasks: release_upgrade.yml
+
+    - name: Run post-upgrade cleanup
+      ansible.builtin.include_tasks: post_upgrade.yml
+  always:
+    - name: Restore temporarily disabled third-party repositories
+      ansible.builtin.include_tasks: repos_restore.yml
+
+- name: Validate final system version
+  ansible.builtin.include_tasks: verify.yml
+
+- name: Reboot upgraded host
+  ansible.builtin.reboot:
+    msg: "Reboot initiated by Ansible after Ubuntu major upgrade"
+    connect_timeout: 10
+    reboot_timeout: 1800
+    post_reboot_delay: 20
+    test_command: whoami
+  when: ubuntu_upgrade_always_reboot | bool

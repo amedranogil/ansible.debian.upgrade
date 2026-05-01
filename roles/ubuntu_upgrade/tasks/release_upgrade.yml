@@ -1,0 +1,20 @@
+---
+- name: Refresh apt cache after source codename switch
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 0
+  environment: "{{ ubuntu_upgrade_env }}"
+
+- name: Perform minimal transition upgrade without adding new packages
+  ansible.builtin.command:
+    cmd: "apt-get -y {{ ubuntu_upgrade_dpkg_options }} upgrade --without-new-pkgs"
+  environment: "{{ ubuntu_upgrade_env }}"
+  register: ubuntu_upgrade_without_new_pkgs_cmd
+  changed_when: true
+
+- name: Perform full release upgrade
+  ansible.builtin.command:
+    cmd: "apt-get -y {{ ubuntu_upgrade_dpkg_options }} full-upgrade"
+  environment: "{{ ubuntu_upgrade_env }}"
+  register: ubuntu_upgrade_full_upgrade_cmd
+  changed_when: true

@@ -1,15 +1,19 @@
-# Debian Single-Step Upgrade (Ansible)
+# Debian and Ubuntu Single-Step Upgrade (Ansible)
 
-This repository contains an Ansible role and playbook to perform a **single-step Debian major upgrade**.
+This repository contains Ansible roles and playbooks to perform **single-step major upgrades** for Debian and Ubuntu hosts.
 
 ## What It Does
 
-- Auto-detects current Debian major version from Ansible facts.
-- Enforces **N -> N+1 only** upgrades.
-- Supports a `debian_upgrade_max_version` guard:
-  - If host version is already at or above this value, host is skipped.
-- Updates Debian apt sources from current codename to target codename.
-- Runs Debian-recommended upgrade sequence:
+- Auto-detects current distribution major version from Ansible facts.
+- Enforces single-step upgrades only:
+  - Debian: `N -> N+1`
+  - Ubuntu (LTS cadence): `N -> N+2` (for example `20 -> 22`)
+- Supports max-version guards:
+  - `debian_upgrade_max_version`
+  - `ubuntu_upgrade_max_version`
+  - If host version is already at or above the configured value, host is skipped.
+- Updates apt sources from current codename to target codename.
+- Runs the upgrade sequence:
   1. `apt update`
   2. `apt upgrade`
   3. `apt full-upgrade`
@@ -23,18 +27,26 @@ This repository contains an Ansible role and playbook to perform a **single-step
 
 ## Structure
 
-- `playbooks/debian_upgrade.yml`: playbook entrypoint.
-- `roles/debian_upgrade/defaults/main.yml`: variables, guards, release map.
-- `roles/debian_upgrade/tasks/*.yml`: workflow steps.
+- `playbooks/debian_upgrade.yml`: Debian playbook entrypoint.
+- `playbooks/ubuntu_upgrade.yml`: Ubuntu playbook entrypoint.
+- `roles/debian_upgrade/defaults/main.yml`: Debian variables, guards, release map.
+- `roles/ubuntu_upgrade/defaults/main.yml`: Ubuntu variables, guards, release map.
+- `roles/*_upgrade/tasks/*.yml`: workflow steps.
 
 ## Usage
 
 1. Update `inventory/hosts` with your targets.
 2. Optionally override variables (for example via inventory/group vars or `-e`).
-3. Run:
+3. Run for Debian targets:
 
 ```bash
 ansible-playbook playbooks/debian_upgrade.yml
+```
+
+Run for Ubuntu targets:
+
+```bash
+ansible-playbook playbooks/ubuntu_upgrade.yml
 ```
 
 ## Planning Utility: Inventory OS Table
@@ -56,20 +68,35 @@ This is useful as a pre-upgrade planning and post-upgrade verification snapshot.
 
 ## Key Variables
 
-- `debian_upgrade_max_version` (default: `13`)
-- `debian_upgrade_min_supported_version` (default: `10`)
-- `debian_upgrade_always_reboot` (default: `true`)
-- `debian_upgrade_disable_third_party_repos` (default: `true`)
-- `debian_upgrade_backup_sources` (default: `true`)
+- Debian role:
+  - `debian_upgrade_max_version` (default: `13`)
+  - `debian_upgrade_min_supported_version` (default: `10`)
+  - `debian_upgrade_always_reboot` (default: `true`)
+  - `debian_upgrade_disable_third_party_repos` (default: `true`)
+  - `debian_upgrade_backup_sources` (default: `true`)
+
+- Ubuntu role:
+  - `ubuntu_upgrade_max_version` (default: `26`)
+  - `ubuntu_upgrade_min_supported_version` (default: `20`)
+  - `ubuntu_upgrade_always_reboot` (default: `true`)
+  - `ubuntu_upgrade_disable_third_party_repos` (default: `true`)
+  - `ubuntu_upgrade_backup_sources` (default: `true`)
 
 ## Release Map Maintenance
 
 Debian codename/version mapping is kept in:
 - `roles/debian_upgrade/defaults/main.yml`
 
+Ubuntu codename/version mapping is kept in:
+- `roles/ubuntu_upgrade/defaults/main.yml`
+
 To support future Debian releases, update:
 - `debian_upgrade_version_to_codename`
 - `debian_upgrade_next_version`
+
+To support future Ubuntu releases, update:
+- `ubuntu_upgrade_version_to_codename`
+- `ubuntu_upgrade_next_version`
 
 This role intentionally avoids runtime internet lookups for release metadata to keep behavior deterministic.
 

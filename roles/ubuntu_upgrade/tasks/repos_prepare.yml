@@ -1,0 +1,71 @@
+---
+- name: Create backup directory for apt source files
+  ansible.builtin.file:
+    path: "/var/backups/ubuntu-upgrade-{{ ansible_date_time.iso8601_basic_short }}"
+    state: directory
+    mode: "0750"
+  register: ubuntu_upgrade_backup_dir
+  when: ubuntu_upgrade_backup_sources | bool
+
+- name: Discover apt source files
+  ansible.builtin.find:
+    paths: /etc/apt
+    patterns:
+      - "sources.list"
+      - "*.list"
+      - "*.sources"
+    recurse: true
+    file_type: file
+  register: ubuntu_upgrade_all_source_files
+
+- name: Backup apt source files
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ ubuntu_upgrade_backup_dir.path }}/{{ item.path | basename }}"
+    remote_src: true
+    mode: preserve
+  loop: "{{ ubuntu_upgrade_all_source_files.files }}"
+  when: ubuntu_upgrade_backup_sources | bool
+
+- name: Build Ubuntu repository host regex expression
+  ansible.builtin.set_fact:
+    ubuntu_upgrade_ubuntu_repo_host_pattern: >-
+      {{ ubuntu_upgrade_ubuntu_repo_regexes | join('|') }}
+
+- name: Detect third-party source files under sources.list.d
+  ansible.builtin.shell: |
+    set -euo pipefail
+    shopt -s nullglob
+    for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+      if grep -Eq '^[[:space:]]*(deb|URIs:)' "$f"; then
+        if ! grep -Eiq '{{ ubuntu_upgrade_ubuntu_repo_host_pattern }}' "$f"; then
+          echo "$f"
+        fi
+      fi
+    done
+  args:
+    executable: /bin/bash
+  register: ubuntu_upgrade_third_party_detect
+  changed_when: false
+  when: ubuntu_upgrade_disable_third_party_repos | bool
+
+- name: Save third-party source file list
+  ansible.builtin.set_fact:
+    ubuntu_upgrade_third_party_files: >-
+      {{ ubuntu_upgrade_third_party_detect.stdout_lines | default([]) }}
+  when: ubuntu_upgrade_disable_third_party_repos | bool
+
+- name: Temporarily disable third-party source files
+  ansible.builtin.command:
+    cmd: "mv {{ item }} {{ item }}.ansible-disabled"
+  loop: "{{ ubuntu_upgrade_third_party_files | default([]) }}"
+  when:
+    - ubuntu_upgrade_disable_third_party_repos | bool
+    - (ubuntu_upgrade_third_party_files | default([]) | length) > 0
+
+- name: Report disabled third-party source files
+  ansible.builtin.debug:
+    msg: "Temporarily disabled third-party apt sources: {{ ubuntu_upgrade_third_party_files | join(', ') }}"
+  when:
+    - ubuntu_upgrade_disable_third_party_repos | bool
+    - (ubuntu_upgrade_third_party_files | default([]) | length) > 0

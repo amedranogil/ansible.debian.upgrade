@@ -1,0 +1,77 @@
+---
+- name: Assert target is Ubuntu
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == "Ubuntu"
+    fail_msg: "This role only supports Ubuntu hosts. Found {{ ansible_distribution }}."
+
+- name: Set current Ubuntu release facts
+  ansible.builtin.set_fact:
+    ubuntu_upgrade_current_version: "{{ ansible_distribution_major_version | int }}"
+    ubuntu_upgrade_current_codename: >-
+      {{
+        ansible_distribution_release
+        | lower
+      }}
+
+- name: Validate current version is in supported range
+  ansible.builtin.assert:
+    that:
+      - (ubuntu_upgrade_current_version | int) >= (ubuntu_upgrade_min_supported_version | int)
+    fail_msg: >-
+      Current Ubuntu version {{ ubuntu_upgrade_current_version }} is below the minimum
+      supported value {{ ubuntu_upgrade_min_supported_version }}.
+
+- name: Mark host to skip if already at or above max version
+  ansible.builtin.set_fact:
+    ubuntu_upgrade_skip_host: "{{ (ubuntu_upgrade_current_version | int) >= (ubuntu_upgrade_max_version | int) }}"
+
+- name: Explain skip decision
+  ansible.builtin.debug:
+    msg: >-
+      Skipping host because current Ubuntu major version {{ ubuntu_upgrade_current_version }}
+      is already at or above max_version {{ ubuntu_upgrade_max_version }}.
+  when: ubuntu_upgrade_skip_host | bool
+
+- name: Resolve target major version from single-step map
+  ansible.builtin.set_fact:
+    ubuntu_upgrade_target_version: >-
+      {{ ubuntu_upgrade_next_version[(ubuntu_upgrade_current_version | int)] | int }}
+  when: not (ubuntu_upgrade_skip_host | bool)
+
+- name: Ensure target version exists in map
+  ansible.builtin.assert:
+    that:
+      - ubuntu_upgrade_target_version is defined
+      - (ubuntu_upgrade_target_version | int) == ((ubuntu_upgrade_current_version | int) + 2)
+      - (ubuntu_upgrade_target_version | int) <= (ubuntu_upgrade_max_version | int)
+    fail_msg: >-
+      Cannot compute a valid single-step target for current version
+      {{ ubuntu_upgrade_current_version }} with max_version {{ ubuntu_upgrade_max_version }}.
+  when: not (ubuntu_upgrade_skip_host | bool)
+
+- name: Resolve current and target codenames
+  ansible.builtin.set_fact:
+    ubuntu_upgrade_expected_current_codename: >-
+      {{ ubuntu_upgrade_version_to_codename[(ubuntu_upgrade_current_version | int)] }}
+    ubuntu_upgrade_target_codename: >-
+      {{ ubuntu_upgrade_version_to_codename[(ubuntu_upgrade_target_version | int)] }}
+  when: not (ubuntu_upgrade_skip_host | bool)
+
+- name: Validate codename mappings exist
+  ansible.builtin.assert:
+    that:
+      - ubuntu_upgrade_expected_current_codename is defined
+      - ubuntu_upgrade_target_codename is defined
+    fail_msg: >-
+      Missing codename mapping. Update ubuntu_upgrade_version_to_codename for
+      current={{ ubuntu_upgrade_current_version }} or target={{ ubuntu_upgrade_target_version }}.
+  when: not (ubuntu_upgrade_skip_host | bool)
+
+- name: Show resolved transition
+  ansible.builtin.debug:
+    msg: >-
+      Planned Ubuntu upgrade: version {{ ubuntu_upgrade_current_version }}
+      ({{ ubuntu_upgrade_expected_current_codename }}) ->
+      {{ ubuntu_upgrade_target_version }} ({{ ubuntu_upgrade_target_codename }}).
+  when: not (ubuntu_upgrade_skip_host | bool)

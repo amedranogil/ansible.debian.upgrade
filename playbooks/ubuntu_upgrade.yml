@@ -1,0 +1,10 @@
+---
+- name: Perform a single-step Ubuntu major upgrade
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Run Ubuntu upgrade role only on Ubuntu hosts
+      ansible.builtin.include_role:
+        name: ubuntu_upgrade
+      when: ansible_facts.distribution | lower == 'ubuntu'

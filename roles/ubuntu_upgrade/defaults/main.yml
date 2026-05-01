@@ -1,0 +1,35 @@
+---
+# Upgrade guards
+ubuntu_upgrade_max_version: 26
+ubuntu_upgrade_min_supported_version: 20
+
+# Behavior toggles
+ubuntu_upgrade_always_reboot: true
+ubuntu_upgrade_disable_third_party_repos: true
+ubuntu_upgrade_backup_sources: true
+
+# Non-interactive apt/dpkg settings for unattended runs
+ubuntu_upgrade_env:
+  DEBIAN_FRONTEND: noninteractive
+ubuntu_upgrade_dpkg_options: "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+
+# Ubuntu release metadata (LTS major cadence)
+ubuntu_upgrade_version_to_codename:
+  20: focal
+  22: jammy
+  24: noble
+  26: resolute
+
+# Enforce single-step upgrades only (N -> N+2 for Ubuntu LTS majors)
+ubuntu_upgrade_next_version:
+  20: 22
+  22: 24
+  24: 26
+
+# Hosts in apt sources matching these regexes are treated as Ubuntu-owned repos
+ubuntu_upgrade_ubuntu_repo_regexes:
+  - "ubuntu\\.com"
+  - "archive\\.ubuntu\\.com"
+  - "security\\.ubuntu\\.com"
+  - "ports\\.ubuntu\\.com"
+  - "old-releases\\.ubuntu\\.com"

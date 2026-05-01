@@ -1,0 +1,37 @@
+---
+- name: Ensure /etc/apt/sources.list exists
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list
+  register: ubuntu_upgrade_sources_list_stat
+
+- name: Update codename in /etc/apt/sources.list
+  ansible.builtin.replace:
+    path: /etc/apt/sources.list
+    regexp: "\\b{{ ubuntu_upgrade_expected_current_codename }}\\b"
+    replace: "{{ ubuntu_upgrade_target_codename }}"
+    backup: true
+  when: ubuntu_upgrade_sources_list_stat.stat.exists
+
+- name: Find apt source files in sources.list.d
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns:
+      - "*.list"
+      - "*.sources"
+    recurse: false
+    file_type: file
+  register: ubuntu_upgrade_sources_list_d_files
+
+- name: Update codename in Ubuntu source files under sources.list.d
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: "\\b{{ ubuntu_upgrade_expected_current_codename }}\\b"
+    replace: "{{ ubuntu_upgrade_target_codename }}"
+    backup: true
+  loop: "{{ ubuntu_upgrade_sources_list_d_files.files }}"
+
+- name: Show source transition summary
+  ansible.builtin.debug:
+    msg: >-
+      Updated apt sources from {{ ubuntu_upgrade_expected_current_codename }} to
+      {{ ubuntu_upgrade_target_codename }}.

@@ -1,4 +1,33 @@
 ---
+- name: Check if /etc/apt/sources.list exists
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list
+  register: debian_upgrade_pre_sources_list_stat
+
+- name: Normalize archive.debian.org mirror in /etc/apt/sources.list
+  ansible.builtin.replace:
+    path: /etc/apt/sources.list
+    regexp: "https?://archive\\.debian\\.org/debian(?!-)"
+    replace: "http://deb.debian.org/debian"
+  when: debian_upgrade_pre_sources_list_stat.stat.exists
+
+- name: Find apt source files in sources.list.d before pre-upgrade refresh
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns:
+      - "*.list"
+      - "*.sources"
+    recurse: false
+    file_type: file
+  register: debian_upgrade_pre_sources_list_d_files
+
+- name: Normalize archive.debian.org mirror in sources.list.d before pre-upgrade refresh
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: "https?://archive\\.debian\\.org/debian(?!-)"
+    replace: "http://deb.debian.org/debian"
+  loop: "{{ debian_upgrade_pre_sources_list_d_files.files }}"
+
 - name: Update apt package index on current release
   ansible.builtin.apt:
     update_cache: true

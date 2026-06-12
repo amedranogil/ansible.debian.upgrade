@@ -30,6 +30,20 @@
     backup: true
   loop: "{{ debian_upgrade_sources_list_d_files.files }}"
 
+- name: Replace archive.debian.org with deb.debian.org in /etc/apt/sources.list
+  ansible.builtin.replace:
+    path: /etc/apt/sources.list
+    regexp: "https?://archive\\.debian\\.org/debian(?!-)"
+    replace: "http://deb.debian.org/debian"
+  when: debian_upgrade_sources_list_stat.stat.exists
+
+- name: Replace archive.debian.org with deb.debian.org in sources.list.d files
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: "https?://archive\\.debian\\.org/debian(?!-)"
+    replace: "http://deb.debian.org/debian"
+  loop: "{{ debian_upgrade_sources_list_d_files.files }}"
+
 - name: Show source transition summary
   ansible.builtin.debug:
     msg: >-
